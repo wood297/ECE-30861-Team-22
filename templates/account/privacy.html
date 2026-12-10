@@ -18,8 +18,11 @@
       <td>Until the connection or organization is deleted</td></tr>
   <tr><td>Bundles, and the files fetched for them</td><td>The server's memory only</td>
       <td>An hour for bundles, 10 minutes for fetched files, and never past a restart</td></tr>
-  <tr><td>Server logs</td><td>The server</td><td>They record the organization, connection and outcome of
-      each fetch, never a token or a file's contents</td></tr>
+  <tr><td>Server logs: the address each request came from, its path (never the query string), status
+      and timing, and the organization, connection and outcome of each fetch. Never a token, a password
+      or a file's contents</td>
+      <td>The server, and Amazon CloudWatch Logs in us-east-2</td>
+      <td>30 days in CloudWatch; on the server until its log space fills and the oldest entries are removed</td></tr>
 </table>
 
 <h2>Classification by Amazon Bedrock</h2>
