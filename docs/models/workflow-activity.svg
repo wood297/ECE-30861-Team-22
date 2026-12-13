@@ -17,9 +17,11 @@
     .lab { font-size: 11.5px; fill: #5b6675; }
     .title { font-size: 15px; font-weight: bold; fill: #1d2530; }
     .ink { fill: #1d2530; }
+    .note { fill: #fbfaf3; stroke: #8a8f98; stroke-width: 1; }
+    .anchor { stroke: #8a8f98; stroke-width: 1; stroke-dasharray: 4 3; fill: none; }
 </style>
   <rect width="1500" height="3320" fill="#ffffff"/>
-<text class="title" x="24" y="28">Bundle generation workflow · UML activity diagrams · as delivered (Phase 5)</text>
+<text class="title" x="24" y="28">Bundle generation workflow · UML activity diagrams · as delivered (Phase 6)</text>
 <g transform="translate(0,40)">
 <rect class="frame" x="10" y="0" width="1480" height="1740"/>
 <path class="tag" d="M10,0 H168.9 V14 L158.9,24 H10 Z"/>
@@ -72,6 +74,12 @@
 <polyline class="e" points="740,256 740,304" marker-end="url(#arr)"/>
 <polygon class="dec" points="740,304 766,330 740,356 714,330"/>
 <polyline class="e" points="766,330 928,330" marker-end="url(#arr)"/>
+<path class="note" d="M330,296 H638 L652,310 V364 H330 Z"/>
+<text class="s" x="342" y="314">{known defect, docs/OPERATIONS.md §6 item 14:</text>
+<text class="s" x="342" y="329">a JSON body that isn't an object, e.g. [],</text>
+<text class="s" x="342" y="344">gets 500 in production, not 400; intended</text>
+<text class="s" x="342" y="359">behavior shown here}</text>
+<polyline class="anchor" points="652,330 714,330"/>
 <text class="g" x="772" y="298">[body over 1 MiB or not a JSON</text>
 <text class="g" x="772" y="311">object; a field missing, blank</text>
 <text class="g" x="772" y="324">or not a string]</text>

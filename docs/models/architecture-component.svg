@@ -15,7 +15,7 @@
     .title { font-size: 15px; font-weight: bold; fill: #1d2530; }
 </style>
   <rect width="1690" height="1200" fill="#ffffff"/>
-<text class="title" x="24" y="28">Team 22 system architecture · UML component diagram · as delivered (Phase 5)</text>
+<text class="title" x="24" y="28">Team 22 system architecture · UML component diagram · as delivered (Phase 6)</text>
 <text class="st" x="1666" y="22" text-anchor="end">solid arrow: request, call or file read · dashed arrow: response</text>
 <text class="st" x="1666" y="36" text-anchor="end">numbers: order of one bundle request (1–6) and one test run (1, 2, 7)</text>
 <g transform="translate(0,40)">
@@ -218,8 +218,8 @@
 <text class="st" x="1285" y="538.2" text-anchor="middle">+ fixture file bytes</text>
 <text class="st" x="1285" y="553.2" text-anchor="middle">+ design requirements</text>
 <polyline class="e" points="1180,535 1180,1048" marker-end="url(#arr)"/>
-<text class="l" x="1188" y="700">7) HTTPS: /test/setup,</text>
-<text class="l" x="1188" y="714">/bundles…, /test/report</text>
+<text class="l" x="1188" y="968">7) HTTPS: /test/setup,</text>
+<text class="l" x="1188" y="982">/bundles…, /test/report</text>
 <rect class="box" x="1440" y="160" width="230" height="130" rx="4"/>
 <text class="st" x="1555" y="190.7" text-anchor="middle">«external»</text>
 <text class="t" x="1555" y="207.26" text-anchor="middle">GitHub Actions</text>
@@ -229,5 +229,45 @@
 <text class="st" x="1555" y="267.7" text-anchor="middle">test, rollback on failure</text>
 <polyline class="e" points="1440,200 1392,200" marker-end="url(#arr)"/>
 <text class="l" x="1416" y="192" text-anchor="middle">deploys</text>
+<rect class="box" x="1200" y="615" width="175" height="100" rx="4"/>
+<text class="st" x="1287.5" y="633" text-anchor="middle">«component»</text>
+<text class="t" x="1287.5" y="649" text-anchor="middle">Logging</text>
+<text class="m" x="1287.5" y="665" text-anchor="middle">gunicorn.conf.py</text>
+<text class="m" x="1287.5" y="680" text-anchor="middle">logging_setup.py</text>
+<text class="m" x="1287.5" y="695" text-anchor="middle">log_levels.py</text>
+<text class="st" x="1287.5" y="709" text-anchor="middle">access log · app lines</text>
+<polyline class="e" points="1287,715 1287,773" marker-end="url(#arr)"/>
+<text class="l" x="1295" y="748">stdout, stderr</text>
+<rect class="box" x="1200" y="775" width="175" height="100" rx="4"/>
+<text class="st" x="1287.5" y="793" text-anchor="middle">«server»</text>
+<text class="t2" x="1287.5" y="809" text-anchor="middle">Log shipping</text>
+<text class="st" x="1287.5" y="825" text-anchor="middle">journald → rsyslog</text>
+<text class="m" x="1287.5" y="840" text-anchor="middle">/var/log/cra/cra.log</text>
+<text class="st" x="1287.5" y="855" text-anchor="middle">CloudWatch agent</text>
+<text class="st" x="1287.5" y="869" text-anchor="middle">(set up by server_setup.sh)</text>
+<rect class="box" x="1440" y="615" width="230" height="100" rx="4"/>
+<text class="st" x="1555" y="633" text-anchor="middle">«external»</text>
+<text class="t2" x="1555" y="649" text-anchor="middle">SSM Parameter Store</text>
+<text class="m" x="1555" y="665" text-anchor="middle">/team22-cra/app/log-level</text>
+<text class="st" x="1555" y="681" text-anchor="middle">per-logger levels + end time,</text>
+<text class="st" x="1555" y="696" text-anchor="middle">set with python -m log_levels</text>
+<polyline class="e" points="1375,665 1438,665" marker-end="url(#arr)"/>
+<text class="l" x="1407" y="657" text-anchor="middle">every 60 s</text>
+<rect class="box" x="1440" y="760" width="230" height="130" rx="4"/>
+<text class="st" x="1555" y="778" text-anchor="middle">«external»</text>
+<text class="t" x="1555" y="795" text-anchor="middle">Amazon CloudWatch</text>
+<text class="st" x="1555" y="811" text-anchor="middle">log group team22-cra (30 days)</text>
+<text class="st" x="1555" y="827" text-anchor="middle">metrics Team22CRA/Errors,</text>
+<text class="st" x="1555" y="842" text-anchor="middle">RateLimited, ServerErrors</text>
+<text class="st" x="1555" y="858" text-anchor="middle">alarms: Errors ≥ 1, 429s ≥ 20</text>
+<text class="st" x="1555" y="873" text-anchor="middle">per 5 min; EC2 auto-recover</text>
+<polyline class="e" points="1375,825 1438,825" marker-end="url(#arr)"/>
+<text class="l" x="1407" y="817" text-anchor="middle">HTTPS</text>
+<rect class="box" x="1440" y="930" width="230" height="60" rx="4"/>
+<text class="st" x="1555" y="948" text-anchor="middle">«external»</text>
+<text class="t2" x="1555" y="964" text-anchor="middle">Amazon SNS</text>
+<text class="st" x="1555" y="980" text-anchor="middle">team22-cra-alerts · email</text>
+<polyline class="e" points="1555,890 1555,928" marker-end="url(#arr)"/>
+<text class="l" x="1563" y="914">alarm</text>
 </g>
 </svg>

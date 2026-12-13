@@ -17,7 +17,7 @@
     .ink { fill: #1d2530; }
 </style>
   <rect width="1400" height="1660" fill="#ffffff"/>
-<text class="title" x="24" y="28">Bundle and account data model · UML class diagram · as delivered (Phase 5)</text>
+<text class="title" x="24" y="28">Bundle and account data model · UML class diagram · as delivered (Phase 6)</text>
 <text class="st" x="1376" y="22" text-anchor="end">filled diamond: composition · open arrow: navigable association · dashed arrow: dependency</text>
 <text class="st" x="1376" y="36" text-anchor="end">{…}: constraint · notes in yellow · attributes as name : type [multiplicity]</text>
 <g transform="translate(0,40)">

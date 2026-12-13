@@ -248,7 +248,9 @@ When a defect is fixed, its test shows as XPASS. Remove its entry from `KNOWN_GA
 
 - **Code coverage** is reported as `null`. Measuring coverage for each session separately needs
   instrumentation we haven't built. The spec allows `null` as long as `basis` explains why.
-- **Successful GitHub retrieval** isn't checked by either team's suite yet. Only the failure case
+- **Successful retrieval from a live source** is checked for Jenkins only: since spec 1.4.0 both
+  teams' suites run the three `v1.5-jenkins*` releases against Team 24's Jenkins (COMPLETED,
+  INACCESSIBLE, INVALID). **Successful GitHub retrieval** isn't checked by either suite. Only the failure case
   (`v1.2-github-inaccessible`) is. Our system reads that release's Test Logs from
   `prithika-sundar/cra-artifact-test` at a pinned commit where the file doesn't exist, as set in
   `source_catalog.json`. In pytest, `tests/conftest.py` replaces the GitHub client with an offline
@@ -279,8 +281,3 @@ When a defect is fixed, its test shows as XPASS. Remove its entry from `KNOWN_GA
   - Anyone who can reach the system can start a self-test.
   - Before wider exposure, protect these endpoints with the shared token, or disable
     `/test/selftest`.
-
-### Repository housekeeping
-
-- `.pyc` files from `api-setup` are still committed (`__pycache__/`, `tests/__pycache__/`), even
-  though `.gitignore` excludes them. Remove them with `git rm -r --cached __pycache__ tests/__pycache__`.

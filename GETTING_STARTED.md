@@ -33,7 +33,9 @@ The repository contains **two programs**:
 | **The test runner** | `test_runner/` | A program that sends requests to *any* team's app and checks the answers | the **tester** |
 
 Both are web services. You talk to them by sending HTTP requests with JSON bodies, using `curl`
-in the terminal, Postman, or Python. Neither has a web page or buttons yet.
+in the terminal, Postman, or Python. Companies that sign in also get web pages for their
+organization, connections and products (`/system/app/`, see
+[docs/PHASE5_SYSTEM_GUIDE.md](docs/PHASE5_SYSTEM_GUIDE.md) §1); the pod API needs no login.
 
 Both are live at **https://team22.13-58-35-224.sslip.io** (the app at `/system`, the test runner
 at `/tester`). Section 7 explains how that server is set up.
@@ -200,8 +202,10 @@ Always send the header `Content-Type: application/json`.
 | `download_url` | Link to the zip of the bundle. Present when `status` is `COMPLETED` or `PARTIAL_SUCCESS`. |
 | `error` | Present only when `status` is `FAILED`; explains why. |
 
-Each `manifest` entry also has `external_source` (always `"fixtures"` in Phase 3) and, when the
-category is `INVALID` or `INACCESSIBLE`, a `source_failure_detail` saying why.
+Each `manifest` entry also has `external_source` (`"fixtures"`, `"GitHub"`, `"Jenkins"`,
+`"Confluence"`, or `"none"` when no source is configured) and, when the category is `INVALID` or
+`INACCESSIBLE`, a `source_failure_detail` saying why. Entries decided by the classifier also say
+`classified_by` (`rules` or `bedrock`).
 
 **Bundle status** (`status`):
 
@@ -215,12 +219,12 @@ category is `INVALID` or `INACCESSIBLE`, a `source_failure_detail` saying why.
 
 **Category status** (each `manifest` entry):
 
-| Value | Meaning | How the app decides today |
+| Value | Meaning | How the app decides (full rules in §4.4) |
 |---|---|---|
-| `PRESENT` | Found and usable | The file exists and has text in it |
-| `MISSING` | Not found | The file doesn't exist |
-| `INVALID` | Found but unusable | The file exists but is empty (or only spaces), or is not UTF-8 text |
-| `INACCESSIBLE` | The source couldn't be reached | The file exists but couldn't be read (e.g. no permission). Live sources come in Phase 4. |
+| `PRESENT` | Found and usable | A supported format, valid, and its heading or Bedrock places it in the category |
+| `MISSING` | Not found | No file for the category, and no source configured for it |
+| `INVALID` | Found but unusable | Empty, not UTF-8, an unsupported or malformed format, or not about this category |
+| `INACCESSIBLE` | The source couldn't supply it | A configured source (GitHub, Jenkins, Confluence) failed: not found at the pinned version, no or rejected token, timeout or outage |
 
 ### 3.6 Errors you can get
 
@@ -241,8 +245,11 @@ test runner does it for you (Section 6). They are described in [TESTING.md](TEST
 
 ## 4. The data the app expects
 
-In Phase 3 the app doesn't connect to GitHub or Jenkins yet. It reads documents from **one
-controlled source**: the `fixtures/` folder in this repository. (Live sources come in Phase 4.)
+Releases come from one of two places. Releases listed in `test_account.json` (the built-in
+`pod-test` account) pin each category to a file in Jenkins, GitHub, Confluence or `fixtures/`, and
+are fetched through connectors; see [docs/PHASE5_SYSTEM_GUIDE.md](docs/PHASE5_SYSTEM_GUIDE.md) §4.
+Every other release is read from the `fixtures/` folder in this repository, which this section
+describes.
 
 ### 4.1 Folder layout
 
@@ -588,7 +595,7 @@ in memory. A deploy, a reboot or a crash wipes them.
 
 ### 7.4 Why EC2
 
-Phase 3 requires both services to be **deployed at a reachable URL** and registered in the class
+The course requires both services to be **deployed at a reachable URL** and registered in the class
 spreadsheet. For our code, a host must:
 
 1. **Run a single, always-on process.** Sessions and reports are stored in memory. If the host runs
@@ -667,7 +674,16 @@ To roll back by hand: `deploy/github_deploy.sh rollback`, after `aws login`.
 
 ### 8.2 Logs and service commands
 
-Log in with `ssh -i ~/.ssh/team22-ec2 ubuntu@13.58.35.224`, then:
+**Logs and monitoring don't need the server.** From a laptop signed in to AWS
+(`aws login`), the app's lines and one access line per request are in CloudWatch for 30 days:
+
+```bash
+aws logs tail team22-cra --follow --region us-east-2        # add --since 1h or --filter-pattern ERROR
+python -m log_levels set connectors.jenkins=DEBUG --minutes 30   # more detail, no deploy; then: show / clear
+```
+
+Metrics, alarms and what to watch are in [docs/OPERATIONS.md](docs/OPERATIONS.md). For anything
+on the server itself, log in with `ssh -i ~/.ssh/team22-ec2 ubuntu@13.58.35.224`, then:
 
 ```bash
 sudo systemctl status cra            # is the app running?

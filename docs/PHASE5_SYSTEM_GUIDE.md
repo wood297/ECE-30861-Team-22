@@ -1,8 +1,8 @@
-# Phase 5: how the system works, and cross-team testing with Team 24
+# How the system works, how to run it, and cross-team testing with Team 24
 
-**Branch:** `feature/jenkins-connector` (targets `person3-bounded-memory`). **Checked:** 2026-11-19.
+**Describes:** `main` as deployed at the end of the project (Phase 6). **Last checked against production:** 2026-12-13 (`main@a837cf5`).
 
-This guide explains how a bundle request becomes a manifest and a zip now that releases can pull files from Jenkins, GitHub and Confluence. It then covers how cross-team testing works, what we still have to do before a test window, and what Team 24 needs to do. The part for Team 24 is a separate document you can send as is: [TEAM24_PHASE5_CROSSTEAM.md](TEAM24_PHASE5_CROSSTEAM.md).
+Written in Phase 5 as the guide for the Jenkins connector, and kept current since. It explains how a bundle request becomes a manifest and a zip, where each release's files come from (Jenkins, GitHub, Confluence, local fixtures), how tokens are stored, what happens when a source fails, how to operate and monitor the deployed service (§8), and how cross-team testing works. The part for Team 24 is a separate document you can send as is: [TEAM24_PHASE5_CROSSTEAM.md](TEAM24_PHASE5_CROSSTEAM.md).
 
 The diagrams are Mermaid. They render on GitHub, and in VS Code with the "Markdown Preview Mermaid Support" extension.
 
@@ -17,6 +17,10 @@ Anyone can call `POST /bundles` with a `product_id` and `release_version`; there
 
 Either way, the bytes go through the same rules, which give each category a status: PRESENT, MISSING, INVALID or INACCESSIBLE. The bundler then writes the manifest and a zip of the PRESENT files, byte for byte. If one source fails, only that category is INACCESSIBLE and the rest of the bundle still completes.
 
+**Company accounts** sit beside the pod API, not in front of it. A company signs in with Cognito at `/system/auth/login`, creates an organization, invites members, adds its own connections and products in the pages under `/system/app/`, and requests bundles with `POST /system/orgs/<org_id>/bundles`. Its records are in DynamoDB (`team22-cra-tenants`) and its tokens in SSM. A request without our login is answered as the read-only `pod-test` organization, so the pod API works exactly as before.
+
+**Operations.** Every merge to `main` that passes CI is deployed to EC2, smoke-tested, and rolled back automatically if the smoke test fails. Logs go to CloudWatch, with metrics and email alarms, and the log level can be changed without a deploy (§8).
+
 ---
 
 ## 2. System diagram
@@ -27,6 +31,7 @@ flowchart LR
         T24["Team 24's tester"]
         T22["Our tester<br/>/tester"]
         G["Graders, curl"]
+        CU["Company users<br/>(Cognito login)"]
     end
 
     subgraph ec2["Our EC2 server: https://team22.13-58-35-224.sslip.io/system"]
@@ -40,6 +45,14 @@ flowchart LR
         RULES["Decide rules<br/>format check, heading,<br/>Bedrock if needed"]
         CACHE[("Pinned-result cache<br/>10 min")]
         STORE[("Bundles and zips<br/>in memory, 1 h")]
+        ACCT["Account pages and login<br/>auth.py, account_pages.py,<br/>source_pages.py"]
+        LOG["Logs: journald, then<br/>/var/log/cra/cra.log"]
+    end
+
+    subgraph aws["AWS services"]
+        COG["Cognito<br/>user pool"]
+        DDB[("DynamoDB<br/>team22-cra-tenants")]
+        CW["CloudWatch<br/>log group team22-cra,<br/>metrics, alarms"]
     end
 
     subgraph secrets["Tokens (never in git)"]
@@ -73,6 +86,12 @@ flowchart LR
     LEG --> RULES
     RULES -->|"manifest + artifacts"| BS
     BS -->|"status + zip"| STORE
+    CU -->|"/app/..., POST /orgs/{id}/bundles"| ACCT
+    ACCT --> COG
+    ACCT --> DDB
+    ACCT -->|"company connections"| REG
+    API --> LOG
+    LOG -->|"CloudWatch agent"| CW
 ```
 
 ---
@@ -121,16 +140,16 @@ sequenceDiagram
 
 ### 4.0 Why `test_account.json` exists
 
-The connector kit Person 3 built is designed for **companies**. Each company logs in, adds its own connections ("our Jenkins at this address, with this token"), and pins, per release, which file each category comes from. All of that lives in a database (DynamoDB), entered through web pages. **None of those pages or logins exist yet**, and the pod's API has no logins anyway: when Team 24's tester or a grader calls `POST /bundles`, there's no company to look settings up for.
+The connector kit is designed for **companies**. Each company logs in, adds its own connections ("our Jenkins at this address, with this token"), and pins, per release, which file each category comes from. All of that lives in DynamoDB, entered through the account pages (§1). But the pod's API has no logins: when Team 24's tester or a grader calls `POST /bundles`, there's no company to look settings up for.
 
-`test_account.json` fills that gap. It's one fixed, built-in company, called **pod-test**, written as a file in git instead of database rows. Every `POST /bundles` checks it first. It has the same shape as the database records (connections, products, release pins), so when logins arrive the same pipeline code reads a real company's records instead, and this file becomes that company's starting data.
+`test_account.json` fills that gap. It's one fixed, built-in company, called **pod-test**, written as a file in git instead of database rows. Every `POST /bundles` without our login uses it, read-only. It has the same shape as the database records (connections, products, release pins), and the same pipeline code reads both.
 
 **What it's for:**
 - **Cross-team testing (the main reason).** It defines the three shared releases (`v1.5-jenkins`, `-missing`, `-empty`) whose Test Logs come from Team 24's Jenkins. Without it, those releases don't exist on our system and both testers would get FAILED.
-- **Showing Phase 5 works.** `v1.6-all-sources` pulls from all four sources in one bundle, for graders and our own testing.
+- **Showing every source works.** `v1.6-all-sources` pulls from all four sources in one bundle, for graders and our own testing.
 - **Pinning.** It records the exact build, commit and attachment version, so every run gets the same bytes (AC-07). The file is reviewed in git like code.
 
-**What about DynamoDB?** Person 3's AWS setup script can create a DynamoDB table (`team22-cra-tenants`) and Cognito logins for the future company accounts. **Nothing in the running app uses them yet**: no company sign-up or connection pages exist. If they're built later, a company's records live in DynamoDB and `test_account.json` stays the built-in pod-test company. Tokens are never in DynamoDB either way; they're in SSM.
+**Where company data lives.** A company's organization, members, invites, connections and products are in DynamoDB (`team22-cra-tenants`, created by `deploy/aws_tenant_setup.sh`); its tokens are in SSM, never in DynamoDB. `test_account.json` stays the built-in pod-test company.
 
 **What it is not:** a place for secrets. It holds addresses and ids only. A `token` field is refused, and tokens live in SSM (§6).
 
@@ -139,8 +158,8 @@ The connector kit Person 3 built is designed for **companies**. Each company log
 | Item | Needed? |
 |---|---|
 | Jenkins connection and the three shared releases | **Done.** Nothing to fill in |
-| Confluence `email` (`replace-with-token-owner@example.invalid`) | Only for `v1.6-all-sources`. Replace it with the email of the Atlassian account that owns the Confluence token (wood297's) |
-| GitHub | Done. Only the token is missing (§6) |
+| Confluence `email` (`replace-with-token-owner@example.invalid`) | **Still a placeholder (2026-12-13).** Only for `v1.6-all-sources`. Replace it with the email of the Atlassian account that owns the Confluence token (wood297's) |
+| GitHub | Done. Only the token is missing (§6); **none stored as of 2026-12-13** |
 | New shared releases later | Add an entry under `products.prd-88.releases` and commit the matching bytes to `tests/fixtures/<type>/`. The tests check every pin has a copy |
 
 **Don't change** `org_id` or the connection ids once tokens are stored: they're part of each token's SSM path, so changing one means storing that token again.
@@ -257,7 +276,7 @@ Nothing is copied onto the EC2 server and nothing needs restarting: the app read
 
 ### 6.4 Letting the server read it
 
-The server's instance role (`team22-cra-instance`) has AWS's `AmazonSSMManagedInstanceCore` policy, which, as far as we know, already allows `ssm:GetParameter`. The parameter uses the default `aws/ssm` key, which needs no extra KMS permission. So this step is probably unnecessary, but step 6.5 confirms it. If 6.5 reports AccessDenied in the server log, run:
+`deploy/aws_tenant_setup.sh prod` (run 2026-11-16) already gave the instance role (`team22-cra-instance`) read access under `/team22-cra/`, and the Jenkins token has been read in production since Phase 5. The parameter uses the default `aws/ssm` key, which needs no extra KMS permission. If a new connection's check (6.5) reports AccessDenied, run:
 
 ```bash
 deploy/put_connection_token.sh grant-read    # lets the role read /team22-cra/orgs/* only
@@ -265,7 +284,7 @@ deploy/put_connection_token.sh grant-read    # lets the role read /team22-cra/or
 
 Running `deploy/aws_tenant_setup.sh prod` also grants this, along with the Cognito and DynamoDB pieces, which this feature doesn't need.
 
-### 6.5 Checking it from the server (after this branch is on `main` and deployed)
+### 6.5 Checking it from the server
 
 On EC2 (via SSH or SSM Session Manager):
 
@@ -366,19 +385,18 @@ flowchart LR
 
 **Proposed spec change (`spec.yaml` 1.4.0):** the three Jenkins releases (`v1.5-jenkins`, `-missing`, `-empty`) become shared cases for AC-06, AC-05 and AC-04 (Team 24 doc §4). Once Team 24 agrees, both testers add them, and the date and channel of the agreement go in the Phase 5 report, Q3.2.
 
-### 9.3 Our to-do list before a test window
+### 9.3 Checklist before a test window
 
-| # | Step | Status |
+All of these were done for the Phase 5 window (2026-11-22) and again for the final runs (2026-12-11). Repeat them before any future window.
+
+| # | Step | Last done |
 |---|---|---|
-| 1 | Jenkins builds #2–#4 exist, kept forever, bytes match | **Done** |
-| 2 | Connectors, pipeline, bundler and `coverage.model` | **Done** (this branch) |
-| 3 | Commit, then merge: this branch → `person3-bounded-memory` → `main`. Only `main` deploys to EC2 | To do |
-| 4 | Jenkins token into SSM (§6) | To do |
-| 5 | Check the deployed system: Phase 4 releases unchanged, `v1.5-jenkins` COMPLETED (this also shows whether Cloudflare lets the EC2 address through) | To do |
-| 6 | Send Team 24 `TEAM24_PHASE5_CROSSTEAM.md`; get their registry details, a window, and a yes or no on the optional Jenkins cases | To do |
-| 7 | Only if they said yes: add the three Jenkins releases to our tester (expected bytes in `fixtures/prd-88/v1.5-jenkins*/`, entries in `oracle.json`, one new check) | Optional |
-| 8 | Own-team run: our tester → our deployed system. The report must show `coverage.model` 8/8 | To do |
-| 9 | Window: commit `deploy/PAUSED`, run both directions, save the JSON reports in `docs/crossteam-<date>/`, and write up the results as in Phase 4 | To do |
+| 1 | Jenkins builds #2–#4 still exist ("keep forever") and their bytes match: `connectors.account_live_check --type jenkins` | 2026-11-22 |
+| 2 | The Jenkins token is stored in SSM and readable by the server (§6) | Since 2026-11-22 |
+| 3 | Check the deployed system: `python -m test_runner.spec_check --url https://team22.13-58-35-224.sslip.io/system` passes (Phase 4 releases unchanged, `v1.5-jenkins` COMPLETED from EC2, so Cloudflare lets our address through) | 50/50 on 2026-11-22 |
+| 4 | Agree a window with Team 24 and confirm their registry details and token | 2026-12-11 |
+| 5 | Own-team run: our tester → our deployed system, with the three Jenkins releases (our tester has checked them since PR #5). The report must show `coverage.model` 8/8 | 15/15, 8/8, 2026-12-11 |
+| 6 | During the window: commit `deploy/PAUSED` if anyone might merge to `main`, run both directions, save the JSON reports in `docs/crossteam-<date>/` and write up the results | `docs/crossteam-2026-12-11/`: 15/15 both ways |
 
 ---
 
@@ -395,7 +413,8 @@ Send **[TEAM24_PHASE5_CROSSTEAM.md](TEAM24_PHASE5_CROSSTEAM.md)**. It says:
 
 ## 11. Known gaps
 
-- **Not deployed yet.** The EC2 server runs `main`. Until this branch is merged and the token is in SSM, our deployed system doesn't serve the Jenkins releases correctly.
-- **GitHub and Confluence haven't been tested live.** The local `GITHUB_TOKEN` is rejected (401); there's no Confluence token; and the Confluence connection in `test_account.json` still has a placeholder email. Until those are fixed, `v1.6-all-sources` is PARTIAL_SUCCESS. Neither is part of the shared pod cases.
-- **The tester doesn't check the Jenkins releases yet** (§9.3, steps 6–8).
-- **Cloudflare has only been tested from a laptop**, not from the EC2 address.
+Checked on production 2026-12-13. The full list of technical debt, with what each item means for maintenance, is in [OPERATIONS.md §6](OPERATIONS.md#6-technical-debt).
+
+- **GitHub and Confluence have no tokens in production.** So `v1.6-all-sources` is PARTIAL_SUCCESS: Test Logs PRESENT from Jenkins, the other three INACCESSIBLE ("…has no token"). The Confluence connection in `test_account.json` still has a placeholder email. Neither source is part of the shared pod cases, and both connectors pass their offline contract tests.
+- **Jenkins depends on Team 24.** Their server and its Cloudflare rule for our Elastic IP must stay in place, or the three `v1.5-jenkins*` releases turn INACCESSIBLE.
+- **Bundles live in memory** for an hour, on one gunicorn worker; a restart or deploy clears them (§3, step 6).
