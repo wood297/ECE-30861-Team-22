@@ -85,7 +85,7 @@ We use `openai.gpt-oss-20b` because our AWS Free plan account has no quota for C
 |---|---|
 | [`spec.yaml`](spec.yaml) | The API contract (OpenAPI 1.4.0): every operation, schema and status value |
 | [`docs/PHASE5_SYSTEM_GUIDE.md`](docs/PHASE5_SYSTEM_GUIDE.md) | How the system works: request flow, sources, connectors, tokens, failure behavior, cross-team testing |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Runbook: deploying, health monitoring (customer-facing and internal metrics), incidents, maintenance, technical debt |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Runbook: deploying, health monitoring (customer-facing and internal metrics), incidents, maintenance, technical debt, resource limits |
 | [`docs/DECISIONS.md`](docs/DECISIONS.md) | Engineering decision records, with alternatives and consequences |
 | [`GETTING_STARTED.md`](GETTING_STARTED.md) | Local setup, running and testing; the AWS deployment, deploy and rollback, server access |
 | [`TESTING.md`](TESTING.md) | The automated tester, the acceptance suite and its design decisions |
